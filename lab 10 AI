@@ -1,0 +1,256 @@
+import tkinter as tk
+from tkinter import ttk, messagebox, filedialog
+from datetime import datetime
+from time import strftime
+import random
+
+menu = {
+    "Tea": 120,
+    "Coffee": 180,
+    "Sandwich": 250,
+    "Burger": 450,
+    "Fries": 200,
+    "Juice": 150,
+    "Pizza": 350
+}
+
+cart = []
+history = []
+bills_dict = {}
+
+def update_time():
+    time_label.config(text=strftime("%A | %d-%m-%Y | %H:%M:%S"))
+    time_label.after(1000, update_time)
+
+def update_price(*args):
+    price_var.set(menu[item_var.get()])
+    update_preview()
+
+def update_preview():
+    subtotal = sum(menu[i] * q for i, q in cart)
+
+    discount = 0
+    if subtotal >= 3000:
+        discount = subtotal * 0.2
+    elif subtotal >= 1500:
+        discount = subtotal * 0.1
+    elif len(cart) >= 3:
+        discount = subtotal * 0.05
+
+    preview.config(text=f"Subtotal: Rs {subtotal} | Discount: Rs {discount:.2f}")
+
+def add_item():
+    item = item_var.get()
+    qty = qty_entry.get()
+
+    if not qty.isdigit():
+        messagebox.showerror("Error", "Invalid quantity")
+        return
+
+    cart.append((item, int(qty)))
+    update_preview()
+    status.set("Item added to cart")
+
+def generate_bill():
+    global history, bills_dict
+
+    name = name_entry.get().strip()
+    contact = contact_entry.get().strip()
+
+    if not name or not contact:
+        messagebox.showerror("Error", "All fields required")
+        return
+
+    if not contact.isdigit() or len(contact) != 11:
+        messagebox.showerror("Error", "Invalid contact")
+        return
+
+    subtotal = sum(menu[i] * q for i, q in cart)
+
+    suggestion = ""
+    reward = ""
+
+    if subtotal >= 4000:
+        discount = subtotal * 0.25
+        suggestion = "🔴 VIP Elite Customer – 25% Discount"
+        reward = "💎 You are a PREMIUM VIP buyer!"
+    elif subtotal >= 3000:
+        discount = subtotal * 0.2
+        suggestion = "🟣 Gold Customer – 20% Discount"
+        reward = "🔥 You are saving BIG today!"
+    elif subtotal >= 1500:
+        discount = subtotal * 0.1
+        suggestion = "🔵 Silver Customer – 10% Discount"
+        reward = "👍 Nice! Discount applied"
+    elif len(cart) >= 3:
+        discount = subtotal * 0.05
+        suggestion = "🟢 Combo Offer – 5% Discount"
+        reward = "🎁 Combo deal unlocked"
+    else:
+        discount = 0
+        suggestion = "⚪ No Discount Applied"
+        reward = "💡 Buy more to unlock rewards"
+
+    tax = subtotal * 0.05
+    total = subtotal - discount + tax
+
+    bill_no = random.randint(1000, 9999)
+
+    bill_text = f"""
+========================================
+Bill No : {bill_no}
+Date    : {datetime.now().strftime("%d-%m-%Y %H:%M:%S")}
+Time    : {strftime("%H:%M:%S")}
+
+Customer: {name}
+Contact : {contact}
+
+----------------------------------------
+"""
+
+    for i, q in cart:
+        bill_text += f"{i:<12} x {q:<2} = Rs {menu[i]*q}\n"
+
+    ai_suggestion = ""
+    if "Burger" in [i for i, _ in cart]:
+        ai_suggestion = "AI Suggestion: Try Fries with Burger 🍟"
+
+    bill_text += f"""
+----------------------------------------
+Subtotal : Rs {subtotal:.2f}
+Discount : Rs {discount:.2f}
+Tax      : Rs {tax:.2f}
+----------------------------------------
+TOTAL    : Rs {total:.2f}
+
+{suggestion}
+{reward}
+
+{ai_suggestion}
+"""
+
+    receipt.delete(1.0, tk.END)
+    receipt.insert(tk.END, bill_text)
+
+    bills_dict[str(bill_no)] = bill_text
+
+    status.set("Bill generated successfully ✔")
+
+def search_bill():
+    bill_no = search_entry.get().strip()
+
+    if bill_no in bills_dict:
+        receipt.delete(1.0, tk.END)
+        receipt.insert(tk.END, bills_dict[bill_no])
+        status.set(f"Bill {bill_no} found ✔")
+    else:
+        messagebox.showerror("Error", "Bill not found")
+
+def save_bill():
+    file = filedialog.asksaveasfilename(defaultextension=".txt")
+    if file:
+        open(file, "w").write(receipt.get(1.0, tk.END))
+
+def clear_all():
+    global cart
+    cart = []
+    name_entry.delete(0, tk.END)
+    contact_entry.delete(0, tk.END)
+    qty_entry.delete(0, tk.END)
+    receipt.delete(1.0, tk.END)
+    update_preview()
+    status.set("System reset")
+
+def exit_app():
+    if messagebox.askyesno("Exit", "Exit system?"):
+        root.destroy()
+
+
+root = tk.Tk()
+root.title("Smart Cafe POS System")
+root.geometry("1200x750")
+root.configure(bg="#0b1220")
+
+header = tk.Label(root, text="SMART CAFE POS SYSTEM",
+                  font=("Segoe UI", 24, "bold"),
+                  bg="#0f172a", fg="#38bdf8", pady=15)
+header.pack(fill="x")
+
+time_label = tk.Label(root, font=("Segoe UI", 12, "bold"),
+                      bg="#0f172a", fg="#22c55e")
+time_label.pack(fill="x")
+update_time()
+
+search_frame = tk.Frame(root, bg="#0b1220")
+search_frame.pack(fill="x", pady=5)
+
+tk.Label(search_frame, text="Search Bill No:", fg="white", bg="#0b1220").pack(side="left", padx=5)
+search_entry = tk.Entry(search_frame)
+search_entry.pack(side="left", padx=5)
+
+tk.Button(search_frame, text="Search", bg="#2563eb", fg="white", command=search_bill).pack(side="left")
+
+main = tk.Frame(root, bg="#0b1220")
+main.pack(fill="both", expand=True, padx=20, pady=20)
+
+left = tk.Frame(main, bg="#111827", padx=25, pady=25)
+left.place(relx=0, rely=0, relwidth=0.48, relheight=1)
+
+right = tk.Frame(main, bg="#111827", padx=10, pady=10)
+right.place(relx=0.52, rely=0, relwidth=0.48, relheight=1)
+
+left.grid_columnconfigure(1, weight=1)
+
+label_style = {"bg": "#111827", "fg": "white", "font": ("Arial", 11)}
+
+tk.Label(left, text="Customer Name", **label_style).grid(row=0, column=0, sticky="w", pady=10)
+name_entry = tk.Entry(left, font=("Arial", 12))
+name_entry.grid(row=0, column=1, sticky="ew", pady=10)
+
+tk.Label(left, text="Contact Number", **label_style).grid(row=1, column=0, sticky="w", pady=10)
+contact_entry = tk.Entry(left, font=("Arial", 12))
+contact_entry.grid(row=1, column=1, sticky="ew", pady=10)
+
+tk.Label(left, text="Select Item", **label_style).grid(row=2, column=0, sticky="w", pady=10)
+
+item_var = tk.StringVar(value="Tea")
+item_box = ttk.Combobox(left, textvariable=item_var,
+                        values=list(menu.keys()),
+                        state="readonly")
+item_box.grid(row=2, column=1, sticky="ew", pady=10)
+
+item_var.trace("w", update_price)
+
+tk.Label(left, text="Price", **label_style).grid(row=3, column=0, sticky="w", pady=10)
+price_var = tk.StringVar(value=menu["Tea"])
+tk.Entry(left, textvariable=price_var,
+         state="readonly",
+         font=("Arial", 12)).grid(row=3, column=1, sticky="ew", pady=10)
+
+tk.Label(left, text="Quantity", **label_style).grid(row=4, column=0, sticky="w", pady=10)
+qty_entry = tk.Entry(left, font=("Arial", 12))
+qty_entry.grid(row=4, column=1, sticky="ew", pady=10)
+
+preview = tk.Label(left, text="Subtotal: Rs 0 | Discount: Rs 0",
+                   bg="#111827", fg="#22c55e",
+                   font=("Arial", 12, "bold"))
+preview.grid(row=5, columnspan=2, pady=10)
+
+btns = tk.Frame(left, bg="#111827")
+btns.grid(row=6, columnspan=2, pady=20)
+
+tk.Button(btns, text="Add", bg="#16a34a", fg="white", width=10, command=add_item).grid(row=0, column=0, padx=5)
+tk.Button(btns, text="Generate", bg="#2563eb", fg="white", width=10, command=generate_bill).grid(row=0, column=1, padx=5)
+tk.Button(btns, text="Save", bg="#9333ea", fg="white", width=10, command=save_bill).grid(row=0, column=2, padx=5)
+tk.Button(btns, text="Reset", bg="#f59e0b", fg="white", width=10, command=clear_all).grid(row=0, column=3, padx=5)
+tk.Button(btns, text="Exit", bg="#ef4444", fg="white", width=10, command=exit_app).grid(row=0, column=4, padx=5)
+
+receipt = tk.Text(right, bg="#020617", fg="#38bdf8",
+                  font=("Courier New", 11))
+receipt.pack(fill="both", expand=True)
+
+status = tk.StringVar(value="System Ready")
+tk.Label(root, textvariable=status,
+         bg="#0f172a", fg="white", anchor="w").pack(fill="x")
+
+root.mainloop()
